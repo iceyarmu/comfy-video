@@ -268,7 +268,7 @@ def check_native_media(session, base_url):
     if "native_media_refs" not in optional:
         fail(
             "This reference combination requires an Extender with native_media_refs support "
-            "(patches/extender-3.1.2-mixed-frames.patch)."
+            "(install iceyarmu/ComfyUI_MiniMax_H3_Extender v3.2.1 on the server and restart ComfyUI)."
         )
 
 
