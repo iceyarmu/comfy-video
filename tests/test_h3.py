@@ -12,6 +12,7 @@ def graph(
     duration=15,
     videos=(("silent", False), ("sound", True)),
     audios=("audio",),
+    legacy_media=False,
     **options,
 ):
     args = SimpleNamespace(
@@ -36,6 +37,7 @@ def graph(
         videos,
         audios,
         "/temp",
+        legacy_media=legacy_media,
     )
 
 
@@ -77,7 +79,7 @@ class H3Graphs(unittest.TestCase):
     def test_long_native_audio_numbering(self):
         # A paired soundtrack is Audio 1; stock Extender must select the
         # two standalone inputs by their actual tags Audio 2 and Audio 3.
-        g = graph(16, audios=["a", "b"])
+        g = graph(16, audios=["a", "b"], legacy_media=True)
         inputs = g[g["decode"]["inputs"]["cache"][0]]["inputs"]
         self.assertNotIn("native_media_refs", inputs)
         self.assertEqual(inputs["ref_audio_2"], ["audio_0", 0])
@@ -85,14 +87,19 @@ class H3Graphs(unittest.TestCase):
         for videos, audios in (([("v", True)], ["a", "b", "c"]), ([], ["a"])):
             g = graph(16, videos=videos, audios=audios)
             inputs = g[g["decode"]["inputs"]["cache"][0]]["inputs"]
-            self.assertTrue(inputs["native_media_refs"])
+            self.assertNotIn("native_media_refs", inputs)
             self.assertEqual(inputs["ref_audio_1"], ["audio_0", 0])
+
+    def test_legacy_mixed_still_uses_v321_schema(self):
+        g = graph(16, first_frame="start", legacy_media=True)
+        inputs = g[g["decode"]["inputs"]["cache"][0]]["inputs"]
+        self.assertTrue(inputs["native_media_refs"])
 
     def test_long_mixed(self):
         for start in ("start", None):
             g = graph(31, first_frame=start, last_frame="end")
             inputs = g[g["decode"]["inputs"]["cache"][0]]["inputs"]
-            self.assertTrue(inputs["native_media_refs"])
+            self.assertNotIn("native_media_refs", inputs)
             clips = json.loads(inputs["clips_json"])["clips"]
             self.assertEqual([c["seed"] for c in clips], [100, 101, 102])
             self.assertEqual(

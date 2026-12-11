@@ -259,6 +259,13 @@ def upload_media(session, base_url, path, index, cleanup, extender_image=False):
     return f"{reference} [temp]"
 
 
+def automatic_media_references(session, base_url):
+    response = session.get(base_url + "/h3_extender/capabilities", timeout=30)
+    if response.status_code == 404:
+        return False
+    return request_json(response, "Extender capabilities").get("automatic_media_references") is True
+
+
 def check_native_media(session, base_url):
     info = request_json(
         session.get(base_url + "/object_info/MiniMaxH3Extender", timeout=30),
@@ -268,7 +275,7 @@ def check_native_media(session, base_url):
     if "native_media_refs" not in optional:
         fail(
             "This reference combination requires an Extender with native_media_refs support "
-            "(install iceyarmu/ComfyUI_MiniMax_H3_Extender v3.2.1 on the server and restart ComfyUI)."
+            "(install iceyarmu/ComfyUI_MiniMax_H3_Extender v3.2.2 or newer on the server and restart ComfyUI)."
         )
 
 
@@ -438,13 +445,26 @@ def main():
     base_url = get_base_url()
     with requests.Session() as session, new_attempt(session, base_url) as cleanup:
         directory = None
+        decode_defaults = {}
+        legacy_media = False
         if long:
-            if h3_graph.needs_native_media(args, videos, audios):
+            if videos or audios:
+                legacy_media = not automatic_media_references(session, base_url)
+            if legacy_media and h3_graph.needs_native_media(args, videos, audios):
                 check_native_media(session, base_url)
             stats = request_json(
                 session.get(base_url + "/system_stats", timeout=30), "system stats"
             )
             directory = h3_graph.temp_directory(stats["system"])
+            decoder = "MiniMaxH3MotionContextDiskFinalDecode"
+            info = request_json(
+                session.get(f"{base_url}/object_info/{decoder}", timeout=30),
+                "Extender decoder capabilities",
+            )
+            required = info[decoder]["input"]["required"]
+            for key in ("face_refine_enabled", "face_refine_settings"):
+                if key in required:
+                    decode_defaults[key] = required[key][1]["default"]
         remote_images = [
             upload_media(session, base_url, path, i, cleanup, long)
             for i, path in enumerate(image_paths)
@@ -465,7 +485,10 @@ def main():
             remote_videos,
             remote_audios,
             directory,
+            legacy_media=legacy_media,
         )
+        if long:
+            workflow["decode"]["inputs"].update(decode_defaults)
         preview_id = "output" if long else "40"
         prompt_id = submit_workflow(session, base_url, workflow, cleanup)
         entry = poll_history(

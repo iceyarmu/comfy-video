@@ -42,7 +42,7 @@ def needs_native_media(args, videos, audios):
     )
 
 
-def build(args, ratio_label, briefs, images, videos, audios, directory=None):
+def build(args, ratio_label, briefs, images, videos, audios, directory=None, *, legacy_media=False):
     lengths = clip_lengths(args.duration)
     long = len(lengths) > 1
     frames = bool(args.first_frame or args.last_frame)
@@ -99,12 +99,11 @@ def build(args, ratio_label, briefs, images, videos, audios, directory=None):
             clips_json=json.dumps({"version": 2, "clips": clips}),
             refs_json=json.dumps({"version": 2, "refs": refs}),
         )
-        if needs_native_media(args, videos, audios):
-            inputs["native_media_refs"] = True
-        else:
-            # Stock Ref2VA remaps logical audio slots to native ordinals. Use
-            # matching slot numbers so soundtrack tags retain their meaning.
-            audio_offset = sum(has_audio for _, has_audio in videos)
+        if legacy_media:
+            if needs_native_media(args, videos, audios):
+                inputs["native_media_refs"] = True
+            else:
+                audio_offset = sum(has_audio for _, has_audio in videos)
         if frames:
             inputs["fl2va_model"] = inputs["model"]
     else:
