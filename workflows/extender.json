@@ -1,0 +1,217 @@
+{
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    }
+  },
+  "15": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_native_w4g128_w6protected_15.35gb.safetensors",
+      "type": "minimax",
+      "device": "default"
+    }
+  },
+  "20": {
+    "class_type": "ResolutionSelector",
+    "inputs": {
+      "aspect_ratio": "16:9 (Widescreen)",
+      "megapixels": 0.7,
+      "multiple": 32
+    }
+  },
+  "30": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "10Eros_Max_h3_8stepTURBO_beta7_fix1_activation_learned_HQ.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "38": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "inputs": {
+      "shift_video": 12,
+      "shift_audio": 3,
+      "model": [
+        "30",
+        0
+      ]
+    }
+  },
+  "100": {
+    "class_type": "BlockSparseAttention",
+    "inputs": {
+      "selection": "vsa",
+      "selection.keep_percent": 10,
+      "start_percent": 0,
+      "end_percent": 1,
+      "dense_blocks": "0,1",
+      "min_tokens": 12288,
+      "extra_tokens": 256,
+      "sink_conditioning": "exact_kv_and_rows",
+      "verbose": false,
+      "model": [
+        "38",
+        0
+      ]
+    }
+  },
+  "37": {
+    "class_type": "ModelAttentionBackend",
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "100",
+        0
+      ]
+    }
+  },
+  "extend": {
+    "class_type": "MiniMaxH3Extender",
+    "inputs": {
+      "model": [
+        "37",
+        0
+      ],
+      "clip": [
+        "15",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "audio_vae": [
+        "4",
+        0
+      ],
+      "run_mode": "full_batch",
+      "width": [
+        "20",
+        0
+      ],
+      "height": [
+        "20",
+        1
+      ],
+      "ref_image_size": "match",
+      "steps": 8,
+      "sampler_name": "er_sde",
+      "scheduler": "sgm_uniform",
+      "denoise": 1,
+      "context_length": "22",
+      "audio_context_length": 0,
+      "clips_json": "{}",
+      "resolution_mode": "manual",
+      "megapixels": 0.7,
+      "refs_json": "{}",
+      "generation_mode": "ref2va",
+      "motion_context": true,
+      "refine_enabled": true,
+      "refine_scale": 1.0,
+      "refine_steps": 3,
+      "refine_denoise": 0.3
+    }
+  },
+  "decode": {
+    "class_type": "MiniMaxH3MotionContextDiskFinalDecode",
+    "inputs": {
+      "cache": [
+        "extend",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "audio_vae": [
+        "4",
+        0
+      ],
+      "fps": 24,
+      "filename_prefix": "MiniMax_Long",
+      "output_directory": "temp/comfy-gui",
+      "codec": "H.264",
+      "crf": 17,
+      "preset": "fast",
+      "audio_bitrate": "192k",
+      "autoplay": false,
+      "auto_save_project": false,
+      "save_individual_clips": false,
+      "relayvsr_x2": false,
+      "relayvsr_detail": 50
+    }
+  },
+  "components": {
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": [
+        "decode",
+        0
+      ]
+    }
+  },
+  "39": {
+    "class_type": "RTXVideoSuperResolution",
+    "inputs": {
+      "resize_type": "scale by multiplier",
+      "resize_type.scale": 1.2,
+      "quality": "ULTRA",
+      "strength": 1,
+      "image_encoding": "10-bit RGB (RGB10A2)",
+      "images": [
+        "components",
+        0
+      ]
+    }
+  },
+  "155": {
+    "class_type": "RTXVideoFrameGeneration",
+    "inputs": {
+      "generation_type": "frame rate multiplier",
+      "generation_type.multiplier": 2,
+      "mode": "HIGH",
+      "automatic_shot_change_detection": true,
+      "shot_change": false,
+      "image_encoding": "10-bit RGB (RGB10A2)",
+      "images": [
+        "39",
+        0
+      ]
+    }
+  },
+  "assemble": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "155",
+        0
+      ],
+      "audio": [
+        "components",
+        1
+      ],
+      "fps": 48
+    }
+  },
+  "output": {
+    "class_type": "PreviewVideoTemporary",
+    "inputs": {
+      "include_workflow_metadata": false,
+      "format": "mp4",
+      "codec": "auto",
+      "filename": "MiniMax_Long",
+      "video": [
+        "assemble",
+        0
+      ]
+    }
+  }
+}

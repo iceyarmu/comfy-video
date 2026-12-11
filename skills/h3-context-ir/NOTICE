@@ -1,0 +1,33 @@
+h3-context-ir
+Copyright 2026 the h3-context-ir contributors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+--------------------------------------------------------------------------------
+Third-party material
+--------------------------------------------------------------------------------
+
+The four reference input/output pairs bundled as few-shot exemplars in
+  skills/h3-context-ir/references/examples.md
+  skills/h3-context-ir/references/official_ir.json
+  eval/reference/pairs/
+were produced by MiniMax's H3-Context-IR system and are reproduced from material
+published by MiniMax:
+
+  * the reproducible-768p-{t2va,fl2va,ref2va}-request.sh scripts in
+    https://huggingface.co/MiniMaxAI/MiniMax-H3
+  * the request and response examples in the public H3-Context-IR API reference,
+    https://platform.minimax.io/docs/api-reference/video-generation-v2-h3-context-ir
+
+They are included verbatim so the skill can teach the output format by example.
+No MiniMax model weights are redistributed here.
+
+MiniMax H3 model weights are governed by the MiniMax H3 Community License
+Agreement, not by this repository's Apache-2.0 licence:
+  https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+
+Note in particular §V.3, which restricts using H3 Works or their Outputs to
+improve other artificial intelligence models, and §I.12, whose definition of
+"Output" covers results obtained through hosted services. If you intend to
+redistribute this skill inside a commercial product, review that licence.
+Replacing examples.md with self-authored briefs removes the question entirely.

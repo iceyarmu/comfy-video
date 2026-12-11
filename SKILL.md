@@ -1,93 +1,26 @@
 ---
 name: comfy-video
-description: Generate MiniMax H3 videos through ComfyUI from text, a first frame (I2VA), first and last frames (FL2VA), or reference images, videos, and audio (Ref2VA). Use when the user asks to generate an H3 video through a configured ComfyUI API.
+description: Generate MiniMax H3 videos with audio through ComfyUI, from a creative brief and optional images, frame anchors, video and audio references. Includes automatic H3 prompt enhancement and continuous clips up to 60 seconds.
 ---
 
-# ComfyUI Video
+# Generate a MiniMax H3 video
 
-Generate MiniMax H3 videos with the bundled ComfyUI workflows.
-
-## Command
+1. Read [H3-Context-IR](skills/h3-context-ir/SKILL.md). Inspect the supplied images, representative video frames and available audio evidence. Preserve requested dialogue, timing and media roles. Use the user's descriptions for details that cannot be observed.
+2. For up to 15 seconds write one structured brief. For 16–60 whole seconds also read [H3-Context-IR Long](skills/h3-context-ir-long/SKILL.md). Split into the fewest clips of at most 15 seconds, divide the seconds evenly and give the earlier clips any remainder. Write a JSON array with one brief per clip. Use local times and continue the action and sound from the previous clip.
+3. Save the brief or JSON array in a temporary UTF-8 file. Run the script with its absolute path, retaining the user's working directory for media and output paths. The script validates the briefs before upload. Correct any reported clip or tag errors and rerun.
 
 ```bash
-python3 /absolute/path/to/comfy-video/scripts/generate_video.py \
-  --prompt "description with <Picture 1>" \
-  --filename "output.mp4" \
-  [--reference_image path1 path2] [--reference_video clip.mp4] [--reference_audio sound.wav] \
-  [--first_frame path] [--last_frame path] \
-  [--ratio 16:9]
+python3 /path/to/comfy-video/scripts/generate_video.py --prompt-file brief.txt \
+  --duration 15 --ratio 16:9 --filename video.mp4
 ```
 
-Run from the user's working directory. Require `COMFYUI_API_URL` in the
-environment; never place a server address in the script.
+Use Python 3.10+ with requests, ffprobe for video references, and ffmpeg/ffprobe for long exports. Read COMFYUI_API_URL from the environment or the skill's .env. A submitted job prints its prompt ID. The CLI downloads the temporary preview before deleting this attempt’s asset records and prompt history. Check the prompt ID after a timeout before resubmitting. Interrupted or failed cleanup is retried on the next run against the same server. ComfyUI manages the underlying temporary files and Extender cache separately.
 
-## Modes
+## Inputs
 
-All modes load `workflows/H3_Turbo_2Pass_ErosMax_b7_advanced_refmods_v9.json` when `--workflow` is omitted. To use an original workflow, pass
-the corresponding option below.
+- Use --first_frame, --last_frame or both for frame anchors. Each can accompany --reference_video and --reference_audio. For standalone image references use --reference_image (up to nine) instead of the anchor slots. Up to three videos and three standalone audio files can be supplied.
+- Label pictures and videos in input order starting at 1. Use ffprobe to count the videos that have a soundtrack. Those tracks occupy the first Audio numbers, followed by standalone audio. Include each visual and standalone audio reference in the brief. For mixed anchors, describe the video motion and audio using the corresponding tags within the anchored three-section brief.
+- In anchored long videos, segment 1 uses the supplied first frame if present. Each later segment starts with the previous clip's last frame as Picture 1. Only the final segment gets the requested last frame. Select the alignment format separately for each segment. A tail-only plan starts with T2VA or Ref2VA, depending on its remaining media.
+- Defaults are 15 seconds, 16:9, approximately 2.1 MP and 48 fps. Use --seed for repeatable inputs. Use --megapixels for a specific output area and --ref_image_size match|max for reference sizing. The CLI also accepts --prompt directly for a short prompt or a long JSON array.
 
-| Mode | Trigger | Original workflow option |
-|---|---|---|
-| T2VA | Prompt only | `--workflow i2v` |
-| I2VA | `--first_frame` | `--workflow i2v` |
-| FL2VA | `--first_frame` and `--last_frame` | `--workflow i2v` |
-| Ref2VA | Any of `--reference_image`, `--reference_video`, `--reference_audio` | `--workflow r2v` |
-
-When providing images, the prompt must contain `<Picture 1>` through `<Picture N>` in image argument
-order. Use `<Video 1>` through `<Video N>` for video references. Audio numbering
-starts with video soundtracks in video order, skips silent videos, and then
-continues with the standalone audio files. For example, a video with sound
-and a separate WAV use `<Video 1>` and `<Audio 2>` for the video and WAV.
-Reference images, videos, and audio can be combined in Ref2VA mode.
-First and last frames use a separate mode. The original workflow keeps Turbo for reference images and videos without
-audio tracks. If any reference video has an audio track or a standalone audio
-file is supplied, it uses the base Ref2VA model and res_multistep sampler.
-
-## Parameters
-
-| Parameter | Required | Default | Description |
-|---|---|---|---|
-| `--prompt` | Yes | - | H3 video prompt |
-| `--filename` | Yes | - | Local MP4 output path |
-| `--first_frame` | By mode | - | First-frame image |
-| `--last_frame` | No | - | Last-frame image; requires first frame |
-| `--reference_image` | By mode | - | 1-9 ordered reference images |
-| `--reference_video` | By mode | - | 1–3 ordered video clips, preferably 2–15 seconds, sampled at 24 fps |
-| `--reference_audio` | By mode | - | 1–3 ordered standalone audio files |
-| `--ratio` | No | `16:9` | Aspect ratio |
-| `--duration` | No | `15` | Duration in seconds |
-| `--megapixels` | No | v9: ~2.1, original: 0.7 | Target output megapixels |
-| `--steps` | No | Workflow value | Scheduler steps |
-| `--seed` | No | Workflow value | Noise seed |
-| `--ref_image_size` | No | `match` | `match` or `max` |
-| `--workflow` | No | `H3_Turbo_2Pass_ErosMax_b7_advanced_refmods_v9.json` | Workflow JSON path or bundled filename suffix (e.g. `i2v` or `v9`). Multiple matches use the first filename in sorted order. |
-
-The server needs the workflow's models and custom nodes. For v9, `--steps` sets the
-first pass (the second uses 3 steps). With an explicit megapixel target, both
-passes generate at the requested size up to 1 MP. Above 1 MP they generate at
-1 MP and RTX scales to the requested output dimensions. Omitting the option
-uses the workflow default of 1 MP followed by 1.41× RTX super-resolution. Normal v9 generation uses the 2D FP16 latent
-upscaler and RTX FrameGen 2× for 48 fps output.
-
-## Behavior
-
-- Upload inputs to ComfyUI's temporary directory and reference them with `[temp]`.
-- Submit the workflow once and poll history every 10 seconds for up to 30 minutes.
-  A timed-out task may still be running; use its prompt ID rather than resubmitting.
-- The standard workflows combine the frames and soundtrack at 24 fps. Preview Video
-  returns a temporary MP4; download it directly to `--filename`.
-- No generated file goes to the server's output directory. Temporary files and
-  job history follow the server's retention policy; no deletion API is needed.
-- A compatible custom workflow must have one Preview Video output configured
-  for MP4, or one legacy SaveVideo output. The script converts SaveVideo to
-  Preview Video before submission, preserving the incoming video connection.
-- Progress goes to stderr and the final absolute path to stdout.
-
-## Preflight
-
-- `command -v python3`
-- `python3 -c "import requests"`
-- The server must have [Preview Video](https://github.com/elgalardi/ComfyUI-PreviewVideo)
-  installed (node ID: `PreviewVideoTemporary`).
-- For video references, install `ffprobe` locally and Video Helper Suite (`VHS_LoadVideo`) on the server.
-- Confirm `COMFYUI_API_URL` is set.
+For long clips the CLI checks the Extender's `native_media_refs` capability before uploading combinations that need it. These are frame anchors with video or audio, audio-only references, and standalone audio that exceeds the three logical slots after numbering paired soundtracks. For other combinations the CLI uses stock Extender sockets. The [Extender 3.1.2 patch](patches/extender-3.1.2-mixed-frames.patch) supplies the native reference path on the server.
